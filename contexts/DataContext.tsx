@@ -9,8 +9,12 @@ import type {
   AnalysisResult,
   DocumentType,
   QuestionnaireAnswers,
+  RemediationPlan,
+  RemediationTask,
 } from '@/lib/firestore-schema';
 import { generateMockAnalysis } from '@/lib/nlp-analyzer';
+import { generateDeepInsights } from '@/lib/deep-analysis';
+import { generateRemediationPlan } from '@/lib/remediation-engine';
 import { buildClientVendorRecord, updatePortalDoCliente } from '@/lib/portal-integration';
 
 // ---- Types ----
@@ -57,6 +61,10 @@ interface DataContextType {
   isAnalyzing: boolean;
   triggerAnalysis: () => Promise<void>;
 
+  // Remediation
+  remediationPlan: RemediationPlan | null;
+  updateTaskStatus: (taskId: string, status: RemediationTask['status']) => void;
+
   // Portal Integration
   portalSyncStatus: 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -88,6 +96,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [portalSyncStatus, setPortalSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const [remediationPlan, setRemediationPlan] = useState<RemediationPlan | null>(null);
 
   // Derived Status
   const allDocumentsUploaded = !!(
@@ -146,6 +155,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setQuestionnaireAnswers(null);
     setAnalysisResult(null);
     setPortalSyncStatus('idle');
+    setRemediationPlan(null);
   }, []);
 
   const updateVendorProfile = useCallback((profile: VendorProfile) => {
@@ -180,8 +190,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
     // Generate mock analysis result
     const result = generateMockAnalysis();
+
+    // Generate deep insights (IA Generativa)
+    const deepInsights = generateDeepInsights(result);
+    result.deepInsights = deepInsights;
+
     setAnalysisResult(result);
     setIsAnalyzing(false);
+
+    // Generate remediation plan
+    const assessmentId = assessment?.id || 'mock-assessment-001';
+    const plan = generateRemediationPlan(assessmentId, result);
+    setRemediationPlan(plan);
 
     // Sync with Portal do Cliente
     setPortalSyncStatus('syncing');
@@ -203,7 +223,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     } catch {
       setPortalSyncStatus('error');
     }
-  }, [assessment?.vendorId, vendorProfile?.razaoSocial, vendorProfile?.setor]);
+  }, [assessment?.id, assessment?.vendorId, vendorProfile?.razaoSocial, vendorProfile?.setor]);
+
+  const updateTaskStatus = useCallback((taskId: string, status: RemediationTask['status']) => {
+    setRemediationPlan(prev => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        tasks: prev.tasks.map(t =>
+          t.id === taskId
+            ? { ...t, status, completedAt: status === 'completed' ? new Date().toISOString() : undefined }
+            : t
+        ),
+      };
+    });
+  }, []);
 
   const value: DataContextType = {
     auth,
@@ -222,6 +256,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     analysisResult,
     isAnalyzing,
     triggerAnalysis,
+    remediationPlan,
+    updateTaskStatus,
     portalSyncStatus,
     assessmentStatus,
   };

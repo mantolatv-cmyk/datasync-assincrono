@@ -138,6 +138,55 @@ export interface AnalysisResult {
   criticalGaps: string[];
   recommendations: string[];
   dossierText: string;
+  deepInsights?: DeepInsight[];
+}
+
+/** Insight gerado por IA Generativa */
+export interface DeepInsight {
+  id: string;
+  category: 'lgpd' | 'sla' | 'security' | 'dpo' | 'general';
+  severity: 'critical' | 'high' | 'medium' | 'low' | 'positive';
+  title: string;
+  analysis: string;
+  documentRef?: string;
+  clauseRef?: string;
+  recommendation?: string;
+  legalBasis?: string;
+  confidence: number;
+}
+
+/** Status de tarefa de remediação */
+export type RemediationStatus = 'pending' | 'in_progress' | 'completed' | 'overdue';
+
+/** Prioridade de tarefa de remediação */
+export type RemediationPriority = 'critical' | 'high' | 'medium' | 'low';
+
+/** Tarefa de remediação individual */
+export interface RemediationTask {
+  id: string;
+  category: 'lgpd' | 'sla' | 'security' | 'dpo';
+  title: string;
+  description: string;
+  priority: RemediationPriority;
+  status: RemediationStatus;
+  dueDate: string;
+  createdAt: string;
+  completedAt?: string;
+  impact: string;
+  howTo: string;
+  requiredEvidence?: string;
+  scoreImpact: number;
+}
+
+/** Plano de remediação completo */
+export interface RemediationPlan {
+  assessmentId: string;
+  generatedAt: string;
+  tasks: RemediationTask[];
+  totalScoreGain: number;
+  projectedScore: number;
+  projectedLevel: RiskLevel;
+  nextReassessmentDate: string;
 }
 
 /** Dados completos de uma avaliação (assessment) */

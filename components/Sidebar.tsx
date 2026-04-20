@@ -8,6 +8,7 @@ import Link from 'next/link';
 const NAV_ITEMS = [
   { href: '/onboarding', label: 'Homologação', icon: '📋' },
   { href: '/status', label: 'Status', icon: '📊' },
+  { href: '/remediation', label: 'Remediação', icon: '🔧' },
 ];
 
 export default function Sidebar() {

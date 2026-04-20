@@ -7,6 +7,7 @@ import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
 import StepWizard from '@/components/StepWizard';
 import FileUploader from '@/components/FileUploader';
+import ComplianceCopilot from '@/components/ComplianceCopilot';
 import type { VendorProfile, QuestionnaireAnswers, DocumentType, Sector } from '@/lib/firestore-schema';
 import { SECTORS } from '@/lib/firestore-schema';
 
@@ -122,6 +123,7 @@ export default function OnboardingPage() {
           </div>
         </div>
       </main>
+      <ComplianceCopilot />
     </div>
   );
 }

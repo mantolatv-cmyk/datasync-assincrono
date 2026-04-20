@@ -8,6 +8,8 @@ import Header from '@/components/Header';
 import StatusTimeline from '@/components/StatusTimeline';
 import RiskScoreGauge from '@/components/RiskScoreGauge';
 import AnalysisDossier from '@/components/AnalysisDossier';
+import DeepAnalysisPanel from '@/components/DeepAnalysisPanel';
+import ComplianceCopilot from '@/components/ComplianceCopilot';
 
 export default function StatusPage() {
   const router = useRouter();
@@ -250,6 +252,13 @@ export default function StatusPage() {
             )}
           </div>
 
+          {/* Deep Analysis — Full Width */}
+          {analysisResult?.deepInsights && analysisResult.deepInsights.length > 0 && (
+            <div style={{ marginTop: '24px' }}>
+              <DeepAnalysisPanel insights={analysisResult.deepInsights} />
+            </div>
+          )}
+
           {/* No Analysis Yet */}
           {!analysisResult && !isAnalyzing && assessmentStatus === 'pending' && (
             <div className="card" style={{ textAlign: 'center', padding: '64px 24px', maxWidth: '600px', margin: '0 auto' }}>
@@ -271,6 +280,7 @@ export default function StatusPage() {
           )}
         </div>
       </main>
+      <ComplianceCopilot />
     </div>
   );
 }
