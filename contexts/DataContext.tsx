@@ -12,10 +12,12 @@ import type {
   RemediationPlan,
   RemediationTask,
 } from '@/lib/firestore-schema';
+import { DOCUMENT_LABELS } from '@/lib/firestore-schema';
 import { generateMockAnalysis } from '@/lib/nlp-analyzer';
 import { generateDeepInsights } from '@/lib/deep-analysis';
 import { generateRemediationPlan } from '@/lib/remediation-engine';
 import { buildClientVendorRecord, updatePortalDoCliente } from '@/lib/portal-integration';
+import { useNotifications } from '@/contexts/NotificationContext';
 
 // ---- Types ----
 interface AuthState {
@@ -75,6 +77,8 @@ interface DataContextType {
 const DataContext = createContext<DataContextType | null>(null);
 
 export function DataProvider({ children }: { children: ReactNode }) {
+  const { addNotification } = useNotifications();
+
   // Auth State
   const [auth, setAuth] = useState<AuthState>({
     isAuthenticated: false,
@@ -130,7 +134,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // ---- Actions ----
 
   const login = useCallback(async (token: string): Promise<boolean> => {
-    // Mock login — accepts any token
     await new Promise(resolve => setTimeout(resolve, 1200));
 
     setAuth({
@@ -139,8 +142,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
       assessmentId: 'assessment-' + Date.now().toString(36),
       token,
     });
+
+    addNotification({
+      type: 'success',
+      icon: '🔐',
+      title: 'Sessão Iniciada',
+      message: 'Autenticação realizada com sucesso. Bem-vindo ao Portal Assíncrono.',
+      action: { label: 'Iniciar Homologação', href: '/onboarding' },
+    });
+
     return true;
-  }, []);
+  }, [addNotification]);
 
   const logout = useCallback(() => {
     setAuth({
@@ -160,10 +172,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const updateVendorProfile = useCallback((profile: VendorProfile) => {
     setVendorProfile(profile);
-  }, []);
+
+    addNotification({
+      type: 'info',
+      icon: '🏢',
+      title: 'Cadastro Atualizado',
+      message: `Perfil de ${profile.razaoSocial} salvo com sucesso.`,
+    });
+  }, [addNotification]);
 
   const uploadDocument = useCallback(async (docType: DocumentType, file: File) => {
-    // Simulate upload progress
     await new Promise(resolve => setTimeout(resolve, 1500 + Math.random() * 1000));
 
     const doc: UploadedDocument = {
@@ -175,33 +193,111 @@ export function DataProvider({ children }: { children: ReactNode }) {
       analyzed: false,
     };
 
-    setUploads(prev => ({ ...prev, [docType]: doc }));
-  }, [auth.assessmentId]);
+    setUploads(prev => {
+      const newUploads = { ...prev, [docType]: doc };
+
+      // Check if all uploaded now
+      const allUploaded = !!(
+        newUploads.privacy_policy &&
+        newUploads.lgpd_terms &&
+        newUploads.certifications &&
+        newUploads.dpa
+      );
+
+      if (allUploaded) {
+        // Delay to fire after state update
+        setTimeout(() => {
+          addNotification({
+            type: 'success',
+            icon: '📦',
+            title: 'Todos os Documentos Enviados',
+            message: '4/4 documentos recebidos. Você pode prosseguir para o questionário.',
+            action: { label: 'Avançar', href: '/onboarding' },
+          });
+        }, 300);
+      }
+
+      return newUploads;
+    });
+
+    const label = DOCUMENT_LABELS[docType]?.label || docType;
+    addNotification({
+      type: 'success',
+      icon: '📄',
+      title: 'Documento Enviado',
+      message: `${label} — ${file.name} (${(file.size / 1024).toFixed(0)} KB) enviado com sucesso.`,
+    });
+  }, [auth.assessmentId, addNotification]);
 
   const updateQuestionnaire = useCallback((answers: QuestionnaireAnswers) => {
     setQuestionnaireAnswers(answers);
-  }, []);
+
+    addNotification({
+      type: 'info',
+      icon: '📝',
+      title: 'Questionário Salvo',
+      message: 'Respostas do questionário de conformidade registradas.',
+    });
+  }, [addNotification]);
 
   const triggerAnalysis = useCallback(async () => {
     setIsAnalyzing(true);
 
-    // Simulate AI analysis processing (3-5 seconds)
+    addNotification({
+      type: 'analysis',
+      icon: '🤖',
+      title: 'Análise Iniciada',
+      message: 'O Motor NLP v3.0 + IA Generativa estão processando seus documentos...',
+      action: { label: 'Acompanhar', href: '/status' },
+    });
+
     await new Promise(resolve => setTimeout(resolve, 3000 + Math.random() * 2000));
 
-    // Generate mock analysis result
     const result = generateMockAnalysis();
-
-    // Generate deep insights (IA Generativa)
     const deepInsights = generateDeepInsights(result);
     result.deepInsights = deepInsights;
 
     setAnalysisResult(result);
     setIsAnalyzing(false);
 
-    // Generate remediation plan
+    // Score notification
+    const levelEmoji = result.riskLevel === 'green' ? '🟢' : result.riskLevel === 'yellow' ? '🟡' : '🔴';
+    const levelText = result.riskLevel === 'green' ? 'Risco Baixo' : result.riskLevel === 'yellow' ? 'Risco Médio' : 'Risco Alto';
+    addNotification({
+      type: result.riskLevel === 'green' ? 'success' : result.riskLevel === 'yellow' ? 'warning' : 'error',
+      icon: levelEmoji,
+      title: `Análise Concluída — Score ${result.overallScore}/100`,
+      message: `Classificação: ${levelText}. ${result.criticalGaps.length} gap(s) crítico(s) identificado(s). ${deepInsights.length} insights da IA Generativa.`,
+      action: { label: 'Ver Dossiê Completo', href: '/status' },
+    });
+
+    // Critical gaps notification
+    if (result.criticalGaps.length > 0) {
+      setTimeout(() => {
+        addNotification({
+          type: 'warning',
+          icon: '🚨',
+          title: `${result.criticalGaps.length} Gap(s) Crítico(s) Detectado(s)`,
+          message: result.criticalGaps.slice(0, 2).join(' • '),
+          action: { label: 'Ver Plano de Remediação', href: '/remediation' },
+        });
+      }, 800);
+    }
+
+    // Remediation plan
     const assessmentId = assessment?.id || 'mock-assessment-001';
     const plan = generateRemediationPlan(assessmentId, result);
     setRemediationPlan(plan);
+
+    setTimeout(() => {
+      addNotification({
+        type: 'info',
+        icon: '📋',
+        title: 'Plano de Remediação Gerado',
+        message: `${plan.tasks.length} tarefas priorizadas. Ganho potencial de +${plan.totalScoreGain} pontos no score.`,
+        action: { label: 'Ver Plano', href: '/remediation' },
+      });
+    }, 1500);
 
     // Sync with Portal do Cliente
     setPortalSyncStatus('syncing');
@@ -217,17 +313,54 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       if (syncResult.success) {
         setPortalSyncStatus('synced');
+        addNotification({
+          type: 'sync',
+          icon: '🔗',
+          title: 'Portal do Cliente Sincronizado',
+          message: 'Score e Dossiê enviados com sucesso para o painel de Vendor Risk do contratante.',
+        });
       } else {
         setPortalSyncStatus('error');
+        addNotification({
+          type: 'error',
+          icon: '❌',
+          title: 'Falha na Sincronização',
+          message: 'Não foi possível enviar os dados ao Portal do Cliente. Tentaremos novamente.',
+        });
       }
     } catch {
       setPortalSyncStatus('error');
+      addNotification({
+        type: 'error',
+        icon: '❌',
+        title: 'Erro de Conexão',
+        message: 'Falha ao conectar com o Portal do Cliente. Verifique sua conexão.',
+      });
     }
-  }, [assessment?.id, assessment?.vendorId, vendorProfile?.razaoSocial, vendorProfile?.setor]);
+  }, [assessment?.id, assessment?.vendorId, vendorProfile?.razaoSocial, vendorProfile?.setor, addNotification]);
 
   const updateTaskStatus = useCallback((taskId: string, status: RemediationTask['status']) => {
     setRemediationPlan(prev => {
       if (!prev) return null;
+
+      const task = prev.tasks.find(t => t.id === taskId);
+      if (task && status === 'completed') {
+        addNotification({
+          type: 'success',
+          icon: '✅',
+          title: 'Tarefa Concluída',
+          message: `"${task.title}" marcada como concluída. +${task.scoreImpact} pontos potenciais.`,
+          action: { label: 'Ver Progresso', href: '/remediation' },
+        });
+      } else if (task && status === 'in_progress') {
+        addNotification({
+          type: 'info',
+          icon: '🔄',
+          title: 'Tarefa Iniciada',
+          message: `"${task.title}" agora está em progresso.`,
+        });
+      }
+
       return {
         ...prev,
         tasks: prev.tasks.map(t =>
@@ -237,7 +370,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ),
       };
     });
-  }, []);
+  }, [addNotification]);
 
   const value: DataContextType = {
     auth,

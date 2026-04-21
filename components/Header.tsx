@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useData } from '@/contexts/DataContext';
+import NotificationCenter from '@/components/NotificationCenter';
 
 export default function Header() {
   const { assessmentStatus, analysisResult } = useData();
@@ -77,13 +78,8 @@ export default function Header() {
           </span>
         </div>
 
-        {/* Notification */}
-        <div className="header-notification" id="header-notifications">
-          🔔
-          {assessmentStatus === 'completed' && (
-            <div className="header-notification-badge" />
-          )}
-        </div>
+        {/* Notification Center */}
+        <NotificationCenter />
       </div>
     </header>
   );

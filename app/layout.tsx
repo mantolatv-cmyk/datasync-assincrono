@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { NotificationProvider } from "@/contexts/NotificationContext";
 import { DataProvider } from "@/contexts/DataContext";
+import ToastContainer from "@/components/ToastContainer";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import PWAInstallPrompt from "@/components/PWAInstallPrompt";
 
@@ -50,11 +52,14 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body>
-        <DataProvider>
-          <ServiceWorkerRegistrar />
-          {children}
-          <PWAInstallPrompt />
-        </DataProvider>
+        <NotificationProvider>
+          <DataProvider>
+            <ServiceWorkerRegistrar />
+            {children}
+            <ToastContainer />
+            <PWAInstallPrompt />
+          </DataProvider>
+        </NotificationProvider>
       </body>
     </html>
   );
